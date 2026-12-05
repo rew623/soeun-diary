@@ -35,7 +35,8 @@ bub.innerHTML = '<span aria-hidden="true">📚</span><b>육아 글</b><i hidden>
 document.body.appendChild(bub);
 let pos = null; try { pos = JSON.parse(localStorage.getItem(POSK) || 'null'); } catch (e) {}
 const clampY = y => Math.max(56, Math.min(innerHeight - BH - 160, y));   // 아래 메뉴·+버튼은 피해요
-function place(x, y) { bub.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0)`; }
+let cur = { x: 0, y: 0 }, off = { x: BW / 2, y: BH / 2 }, last = null;
+function place(x, y) { cur = { x, y }; bub.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0)`; }
 function home() {
   const W = innerWidth, side = pos && pos.side === 'l' ? 'l' : 'r';
   const x = side === 'l' ? 10 : Math.min(W, 560 + (W - 560) / 2) - BW - 10;   // 화면이 넓어도 앱 폭 안에
@@ -45,15 +46,17 @@ addEventListener('resize', () => { if (!bub.hidden) home(); });
 // 짧게 누르면 열기, 0.6초 길게 누른 채 끌어야만 옮겨져요 (손가락이 조금 흔들려도 열리게)
 let pressT = 0, start = null, armed = false, dragged = false, far = false;
 bub.addEventListener('pointerdown', e => {
-  start = { x: e.clientX, y: e.clientY }; armed = dragged = far = false;
+  start = { x: e.clientX, y: e.clientY }; last = start;
+  armed = dragged = far = false;
   try { bub.setPointerCapture(e.pointerId); } catch (x) {}
   clearTimeout(pressT);
-  pressT = setTimeout(() => { if (far) return; armed = true; bub.classList.add('drag'); try { navigator.vibrate && navigator.vibrate(15); } catch (x) {} }, 600);
+  pressT = setTimeout(() => { if (far) return; armed = true; off = { x: last.x - cur.x, y: last.y - cur.y }; start = last; /* 손가락 잡은 자리 그대로 끌어요 (가운데로 순간 이동 X) */ bub.classList.add('drag'); try { navigator.vibrate && navigator.vibrate(15); } catch (x) {} }, 600);
 });
 bub.addEventListener('pointermove', e => {
   if (!start) return;
+  last = { x: e.clientX, y: e.clientY };
   const d = Math.hypot(e.clientX - start.x, e.clientY - start.y);
-  if (armed) { if (d > 6) dragged = true; if (dragged) place(e.clientX - BW / 2, e.clientY - BH / 2); return; }
+  if (armed) { if (d > 6) dragged = true; if (dragged) place(e.clientX - off.x, e.clientY - off.y); return; }
   if (d > 24) { far = true; clearTimeout(pressT); }   // 길게 누르기 전 크게 움직이면 아무것도 안 해요
 });
 function openPosts() { S.view = 'posts'; P.month = null; render(); window.scrollTo(0, 0); load(); }
@@ -62,7 +65,7 @@ bub.addEventListener('pointerup', e => {
   if (!start) return;
   if (dragged) {
     // 가까운 옆쪽으로 붙이고 기억해요
-    pos = { side: e.clientX < innerWidth / 2 ? 'l' : 'r', y: clampY(e.clientY - BH / 2) / innerHeight };
+    pos = { side: e.clientX < innerWidth / 2 ? 'l' : 'r', y: clampY(e.clientY - off.y) / innerHeight };
     try { localStorage.setItem(POSK, JSON.stringify(pos)); } catch (x) {}
     home();
   } else if (!far) openPosts();   // 짧게 눌렀거나, 길게 눌렀어도 안 끌었으면 열어요
