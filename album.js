@@ -87,7 +87,7 @@ function sectionHtml() {
 }
 
 // ---------- 올리기 줄 (IndexedDB) ----------
-const Q = { left: 0, total: 0, done: 0, run: false, stuck: false, why: '' };   // why: 멈춘 까닭 ('' = 인터넷)
+const Q = { left: 0, total: 0, done: 0, run: false, stuck: false, why: '', tries: 0 };   // why: 멈춘 까닭 ('' = 인터넷)
 let dbp = null;
 function qdb() {
   if (!dbp) dbp = new Promise((res, rej) => { const r = indexedDB.open('soeun-upload', 1); r.onupgradeneeded = () => r.result.createObjectStore('q', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -98,50 +98,78 @@ async function qdo(mode, fn) {
   return new Promise((res, rej) => { const tx = db.transaction('q', mode), st = tx.objectStore('q'), r = fn(st); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); });
 }
 const qAll = () => qdo('readonly', st => st.getAll()).then(a => (a || []).sort((x, y) => x.at - y.at)).catch(() => []);
+const qPut = row => qdo('readwrite', st => st.put(row)).catch(() => {});
 const qDel = id => qdo('readwrite', st => st.delete(id)).catch(() => {});
 function progHtml() {
   if (!Q.left) return '';
   const pct = Q.total ? Math.round(Q.done / Q.total * 100) : 0;
-  return `<div class="aprog" role="status"><div><b>${Q.stuck ? '잠깐 멈춤' : '올리는 중'} ${Q.done}/${Q.total}</b><span>${pct}%</span></div><i><u style="width:${pct}%"></u></i><small>${Q.stuck ? (Q.why ? esc(Q.why) + '. 사진은 이 폰에 그대로 있고, 해결되면 앱을 열 때 이어서 올려요.' : '인터넷이 다시 되면 이어서 올려요.') : '앱을 나갔다 와도 남은 사진을 이어서 올려요. 화면을 켜 두면 더 빨라요.'}</small></div>`;
+  return `<div class="aprog" role="status"><div><b>${Q.stuck ? '잠깐 멈춤' : '올리는 중'} ${Q.done}/${Q.total}</b><span>${pct}%</span></div><i><u style="width:${pct}%"></u></i><small>${Q.stuck ? esc((Q.why || '인터넷이 다시 되면 이어서 올려요').replace(/[.]\s*$/, '')) + '. 사진은 이 폰에 그대로 있어요.</small><button type="button" class="aprog-go">🔄 지금 다시 올리기</button><small hidden>' : '앱을 나갔다 와도 남은 사진을 이어서 올려요. 화면을 켜 두면 더 빨라요.'}</small></div>`;
 }
 const showProg = () => { const el = document.querySelector('.aprog'), h = progHtml(); if (el) { if (h) el.outerHTML = h; else el.remove(); } };
-let wake = null;
+let wake = null, retryT = 0;
+// 멈춘 이유를 알기 쉽게 (예전엔 무엇이든 '인터넷'이라고만 해서 원인을 알 수 없었어요)
+function whyOf(x) {
+  const c = String((x && x.code) || ''), m = String((x && x.message) || '');
+  if (!navigator.onLine) return { net: 1, t: '인터넷이 끊겨 있어요. 연결되면 바로 이어서 올려요.' };
+  if (x && x.shut) return { t: String(x.message || '').slice(0, 160) };   // 구글 사진 저장소가 막힘 (결제 계정 닫힘 등)
+  if (/unauthenticated|auth\//.test(c)) return { auth: 1, t: '로그인이 만료됐어요. 다시 확인하고 이어서 올려요. (계속되면 설정에서 로그아웃 후 다시 로그인)' };
+  if (/unauthorized|permission-denied/.test(c)) return { t: '사진 보관함에 쓸 권한이 없어요 — Firebase 보안 규칙(Storage)을 확인해 주세요. (' + c + ')' };
+  if (/quota-exceeded/.test(c)) return { t: '사진 보관함 사용량·결제 한도에 걸렸어요 — Firebase 콘솔의 요금제(Blaze)·결제 계정을 확인해 주세요.' };
+  if (/retry-limit|canceled|unknown|unavailable|deadline|network/.test(c) || /network|fetch|timeout/i.test(m)) return { net: 1, t: '연결이 불안정해서 멈췄어요. 잠시 뒤 저절로 다시 올려요.' };
+  return { bad: 1, t: '이 사진에서 문제가 생겼어요: ' + (m || c || '알 수 없는 오류') };
+}
 async function pump() {
+  clearTimeout(retryT);
   if (Q.run || S.mode !== 'ok' || !S.profile || !S.profile.birth) return;
   let items = await qAll(); if (!items.length) { Q.left = 0; return; }
-  Q.run = true; Q.stuck = false;
+  Q.run = true; Q.stuck = false; Q.why = '';
   if (Q.total < Q.done + items.length) Q.total = Q.done + items.length;
   try { wake = navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch (x) { wake = null; }
-  let last = null;
+  let last = null, renewed = false;
   try {
     while (items.length) {
       const it = items[0]; Q.left = items.length; showProg();
       let photo;
       try { photo = await readPhoto(it.file, true); } catch (x) { await qDel(it.id); toast('읽지 못한 사진 1장은 건너뛰었어요'); items = await qAll(); continue; }
       const date = clampDay(it.date || it.fb || (it.lm ? localDay(it.lm) : ''));
-      // 줄 번호를 문서 id로 써서, 올린 뒤 앱이 꺼져 다시 올려도 같은 사진이 두 장 생기지 않아요
-      const res = await run('saveItem', 'mom', Object.assign({ id: it.id, type: it.type || 'free', of: it.of || '', who: it.who || '', title: '', date, memo: '', photo, by: it.by || myRole() }, it.geo ? { geo: it.geo } : {}, it.tm ? { tm: it.tm } : {}));   // 찍은 시각은 위치가 없어도 (탐문 경로 위 자리 찾기)
-      PHOTOS[res.id] = photo; last = res; Q.done++;
+      let res;
+      try {
+        // 줄 번호를 문서 id로 써서, 올린 뒤 앱이 꺼져 다시 올려도 같은 사진이 두 장 생기지 않아요
+        res = await run('saveItem', 'mom', Object.assign({ id: it.id, type: it.type || 'free', of: it.of || '', who: it.who || '', title: '', date, memo: '', photo, by: it.by || myRole() }, it.geo ? { geo: it.geo } : {}, it.tm ? { tm: it.tm } : {}));   // 찍은 시각은 위치가 없어도 (사진 위치를 끈 폰)
+      } catch (x) {
+        const w = whyOf(x);
+        if (w.auth && !renewed) { renewed = true; try { await run('renewAuth'); continue; } catch (e) {} }   // 로그인 새로 받고 한 번 더
+        if (w.bad && items.length > 1) {
+          // 이 사진 한 장만 문제면 맨 뒤로 보내고 나머지를 먼저 올려요 (3번 실패하면 뺌 — 원본은 폰에 그대로)
+          it.tries = (it.tries || 0) + 1;
+          if (it.tries >= 3) { await qDel(it.id); Q.total = Math.max(0, Q.total - 1); toast('올리지 못한 사진 1장은 뺐어요 (' + w.t.replace('이 사진에서 문제가 생겼어요: ', '') + ')'); }
+          else { it.at = Date.now(); await qPut(it); }
+          items = await qAll(); continue;
+        }
+        throw x;
+      }
+      PHOTOS[res.id] = photo; last = res; Q.done++; Q.tries = 0;
       await qDel(it.id);
       items = await qAll();
       setData(res.data); if (S.tab === 'album' && !S.view && S.albumView !== 'board' && !document.querySelector('.sheet.open')) render();
     }
     Q.left = 0;
     if (Q.done) toast(`사진 ${Q.done}장을 보관했어요`);
-    Q.done = 0; Q.total = 0;
+    Q.done = 0; Q.total = 0; Q.tries = 0;
   } catch (x) {
-    console.error(x); Q.stuck = true;
-    // 진짜 까닭을 말해요: 저장소가 막힌 것(결제 계정 등)·다른 오류는 그대로, 인터넷이 끊긴 것만 '인터넷'
-    Q.why = navigator.onLine !== false && x && (x.shut || (x.code && !/retry-limit|unavailable|deadline/.test(x.code))) ? String(x.message || '').slice(0, 120) : '';
-    toast(`${Q.done}장 올리고 잠깐 멈췄어요. ${Q.why || '인터넷이 되면 이어서 올려요'}`);
+    console.error(x); const w = whyOf(x); Q.stuck = true; Q.why = w.t; Q.tries++;
+    toast(`${Q.done}장 올리고 멈췄어요 — ${w.t}`);
+    // 저절로 다시: 30초 → 1분 → 2분 … 최대 10분 (예전엔 앱을 다시 열거나 인터넷이 바뀔 때만 다시 했어요)
+    retryT = setTimeout(pump, Math.min(600e3, 30e3 * 2 ** Math.min(5, Q.tries - 1)));
   } finally {
     Q.run = false; try { wake && wake.release(); } catch (x) {} wake = null;
-    if (last) apply(last.data); else if (Q.stuck && !document.querySelector('.aprog') && S.tab === 'album' && !S.view && S.albumView !== 'board' && !document.querySelector('.sheet.open')) render();   // 첫 장부터 막히면 진행 칸이 아직 없어요 → 까닭이 보이게 그림
+    if (last) apply(last.data); else if (Q.stuck && !document.querySelector('.aprog') && S.tab === 'album' && !S.view && S.albumView !== 'board' && !document.querySelector('.sheet.open')) render();   // 첫 장부터 막히면 진행 칸이 아직 없어요
     else showProg();
   }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(pump, 800); });
 window.addEventListener('online', () => setTimeout(pump, 800));
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.aprog-go')) { Q.tries = 0; pump(); } });
 
 // ---------- 여러 장 고르기 (파일 칸은 body에 고정) ----------
 const picker = document.createElement('input');
@@ -543,6 +571,7 @@ css.textContent = `
 .aprog i{display:block;height:8px;border-radius:99px;background:var(--card2);margin:6px 0 4px;overflow:hidden}
 .aprog u{display:block;height:100%;background:var(--red);border-radius:99px;transition:width .3s}
 .aprog small{font-size:11px;color:var(--muted)}
+.aprog-go{display:block;width:100%;margin-top:8px;padding:8px;border-radius:10px;border:1.5px solid var(--navy);background:#fff;color:var(--navy);font:inherit;font-size:13px}
 .acell.sel img{outline:3px solid var(--red);outline-offset:-3px;filter:brightness(.82)}
 .agrid.selmode .acell::after{content:"";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.25);box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .agrid.selmode .acell.sel::after{content:"✓";background:var(--red);color:#fff;font-size:14px;line-height:18px;text-align:center;font-weight:700}

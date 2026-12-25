@@ -79,6 +79,7 @@ let dseq=100;const nid=p=>p+(dseq++);
 const MOCK={
   getData:()=>{const d=JSON.parse(JSON.stringify(DB));d.game=Object.assign({},d.game||{},{srv:true});return d},getPhoto:()=>'',getPhotos:()=>({}),
   saveProfile:p=>{DB.profile={name:p.name,birth:p.birth,photo:'photo' in p?!!p.photo:DB.profile.photo,mom:p.mom??DB.profile.mom,dad:p.dad??DB.profile.dad,momPhoto:'momPhoto' in p?!!p.momPhoto:DB.profile.momPhoto,dadPhoto:'dadPhoto' in p?!!p.dadPhoto:DB.profile.dadPhoto};if(p.role)DB.me.role=p.role;return{data:MOCK.getData()}},
+  renewAuth:()=>({}),
   setMyRole:r=>{DB.me.role=r;return{data:MOCK.getData()}},
   saveRecord:r=>{const id=r.id||nid('d');const o={id,date:r.date,weight:r.weight??null,height:r.height??null,head:r.head??null,memo:r.memo||'',photo:!!r.photo,by:r.by||''};const i=DB.records.findIndex(x=>x.id===id);if(i>=0)DB.records[i]=o;else DB.records.push(o);return{id,data:MOCK.getData()}},
   deleteRecord:id=>{DB.records=DB.records.filter(x=>x.id!==id);return{data:MOCK.getData()}},

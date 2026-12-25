@@ -276,6 +276,7 @@ const H = {
     return { data: data() };
   },
 
+  async renewAuth() { if (auth.currentUser) await auth.currentUser.getIdToken(true); return {}; },   // 사진 올리기가 '로그인 만료'로 막히면 새로 받아요
   async saveItem(k, obj) {
     const keys = TBL[k]; if (!keys) throw new Error('알 수 없는 항목이에요');
     const id = String(obj.id || newId(k)), ex = M.col[k].get(id), row = { _o: ex ? (ex._o ?? 0) : Date.now() };
