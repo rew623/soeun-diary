@@ -87,7 +87,7 @@ function sectionHtml() {
 }
 
 // ---------- 올리기 줄 (IndexedDB) ----------
-const Q = { left: 0, total: 0, done: 0, run: false, stuck: false };
+const Q = { left: 0, total: 0, done: 0, run: false, stuck: false, why: '' };   // why: 멈춘 까닭 ('' = 인터넷)
 let dbp = null;
 function qdb() {
   if (!dbp) dbp = new Promise((res, rej) => { const r = indexedDB.open('soeun-upload', 1); r.onupgradeneeded = () => r.result.createObjectStore('q', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -102,7 +102,7 @@ const qDel = id => qdo('readwrite', st => st.delete(id)).catch(() => {});
 function progHtml() {
   if (!Q.left) return '';
   const pct = Q.total ? Math.round(Q.done / Q.total * 100) : 0;
-  return `<div class="aprog" role="status"><div><b>${Q.stuck ? '잠깐 멈춤' : '올리는 중'} ${Q.done}/${Q.total}</b><span>${pct}%</span></div><i><u style="width:${pct}%"></u></i><small>${Q.stuck ? '인터넷이 다시 되면 이어서 올려요.' : '앱을 나갔다 와도 남은 사진을 이어서 올려요. 화면을 켜 두면 더 빨라요.'}</small></div>`;
+  return `<div class="aprog" role="status"><div><b>${Q.stuck ? '잠깐 멈춤' : '올리는 중'} ${Q.done}/${Q.total}</b><span>${pct}%</span></div><i><u style="width:${pct}%"></u></i><small>${Q.stuck ? (Q.why ? esc(Q.why) + '. 사진은 이 폰에 그대로 있고, 해결되면 앱을 열 때 이어서 올려요.' : '인터넷이 다시 되면 이어서 올려요.') : '앱을 나갔다 와도 남은 사진을 이어서 올려요. 화면을 켜 두면 더 빨라요.'}</small></div>`;
 }
 const showProg = () => { const el = document.querySelector('.aprog'), h = progHtml(); if (el) { if (h) el.outerHTML = h; else el.remove(); } };
 let wake = null;
@@ -130,10 +130,14 @@ async function pump() {
     if (Q.done) toast(`사진 ${Q.done}장을 보관했어요`);
     Q.done = 0; Q.total = 0;
   } catch (x) {
-    console.error(x); Q.stuck = true; toast(`${Q.done}장 올리고 잠깐 멈췄어요. 인터넷이 되면 이어서 올려요`);
+    console.error(x); Q.stuck = true;
+    // 진짜 까닭을 말해요: 저장소가 막힌 것(결제 계정 등)·다른 오류는 그대로, 인터넷이 끊긴 것만 '인터넷'
+    Q.why = navigator.onLine !== false && x && (x.shut || (x.code && !/retry-limit|unavailable|deadline/.test(x.code))) ? String(x.message || '').slice(0, 120) : '';
+    toast(`${Q.done}장 올리고 잠깐 멈췄어요. ${Q.why || '인터넷이 되면 이어서 올려요'}`);
   } finally {
     Q.run = false; try { wake && wake.release(); } catch (x) {} wake = null;
-    if (last) apply(last.data); else showProg();
+    if (last) apply(last.data); else if (Q.stuck && !document.querySelector('.aprog') && S.tab === 'album' && !S.view && S.albumView !== 'board' && !document.querySelector('.sheet.open')) render();   // 첫 장부터 막히면 진행 칸이 아직 없어요 → 까닭이 보이게 그림
+    else showProg();
   }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(pump, 800); });

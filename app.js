@@ -560,16 +560,20 @@ H.disablePush = async () => {
   return { ok: true };
 };
 
+// 구글이 사진 저장소를 막았을 때 나오는 오류 (결제 계정이 닫힘·요금제·보안 규칙). 인터넷 문제와 구분해 알려 줘요 — 2026.12.25 무료 체험이 끝나 결제 계정이 닫혔는데 '인터넷'이라고만 나와 원인을 몰랐음
+const STORE_SHUT = /^storage\/(quota-exceeded|unauthorized|unauthorized-app|unknown|bucket-not-found|project-not-found)$/;
 const API = {
   async call(fn, args) {
     if (!H[fn]) throw new Error('알 수 없는 기능: ' + fn);
     if (isViewer() && !['getData', 'getPhotos', 'getPhoto', 'enablePush', 'disablePush', 'backupData', 'ledgerGet'].includes(fn)) throw new Error('보기 전용 초대라 기록은 엄마·아빠 수사관만 남길 수 있어요');
     try { return await H[fn](...args); }
     catch (e) {
-      const msg = e && e.code === 'permission-denied' ? '이 가족 공간에 쓸 권한이 없어요'
-        : e && e.code === 'storage/retry-limit-exceeded' ? '인터넷 연결이 불안정해서 사진을 올리지 못했어요'
+      const code = (e && e.code) || '';
+      const msg = code === 'permission-denied' ? '이 가족 공간에 쓸 권한이 없어요'
+        : code === 'storage/retry-limit-exceeded' ? '인터넷 연결이 불안정해서 사진을 올리지 못했어요'
+        : STORE_SHUT.test(code) ? '구글 사진 저장소가 막혀 있어요. Firebase 결제 계정을 확인해 주세요 (' + code.slice(8) + (e.status ? ' ' + e.status : '') + ')'
         : (e && e.message) || '알 수 없는 오류';
-      throw new Error(msg);
+      throw Object.assign(new Error(msg), { code, shut: STORE_SHUT.test(code) });
     }
   }
 };
