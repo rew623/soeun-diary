@@ -158,6 +158,27 @@ function stats(date) {
   };
 }
 
+// ---------- 앞 기록과의 간격 (사용자 요청 2026.12.27) ----------
+// 수유(분유·모유·유축수유): 앞 수유가 끝난 때 → 이번에 먹기 시작한 때 / 수면: 앞 잠에서 깬 때 → 이번에 잠든 때. 시각 아래에 '2시간 53분 만'
+const GAPG = { formula: 'feed', breast: 'feed', pump: 'feed', sleep: 'sleep' };   // pump = 유축수유(짜 둔 모유 먹이기)
+let GC = null;
+function gapMap() {
+  const v = evs(); if (GC && GC.v === v) return GC.m;
+  const m = {}, last = {};
+  v.forEach(e => {
+    const g = e.src === 'care' && GAPG[e.k]; if (!g) return;
+    const p = last[g];
+    if (p) { const from = p.e || p.s, min = (e.s - from) / 60000; if (min >= 1 && min < 24 * 60) m[e.id] = min; }
+    if (!e.raw.live) last[g] = !p || (e.e || e.s) >= (p.e || p.s) ? e : p;   // 겹친 기록이면 더 늦게 끝난 쪽 기준
+  });
+  GC = { v, m }; return m;
+}
+function gapTxt(id) {
+  const min = gapMap()[id]; if (!min) return '';
+  const h = Math.floor(Math.round(min) / 60), mi = Math.round(min) % 60;
+  return `<small class="dygap">${h ? `${h}시간${mi ? `<br>${mi}분` : ''}` : `${mi}분`} 만</small>`;
+}
+
 // ---------- 목록 한 줄 ----------
 function line(e) {
   const r = e.raw, k = e.k;
@@ -188,7 +209,7 @@ function line(e) {
   const act = e.src === 'walk' ? `data-dy="editwalk" data-id="${e.id}"` : e.src === 'care' ? `data-dy="edit" data-id="${e.id}"` : e.src === 'meal' ? `data-act="editmeal" data-id="${e.id}"` : `data-dy="editlog" data-id="${e.id}"`;
   const ik = k === 'diaper' ? (r.poo ? 'poo' : 'pee') : k;
   if (memo) sub.push(esc(memo)); if (r.by) (e.src === 'walk' ? ext : sub).push(`<em>${esc(r.by)}</em>`);
-  return `<button class="dyrow${k === 'diaper' && r.poo ? ' dpoo' : ''}${r.live ? ' live' : ''}${D.flash === e.id ? ' flash' : ''}" ${act} style="--c:${dot}"><span class="dyt">${e.t}${e.guess ? '<small>쯤</small>' : ''}</span><span class="dyib">${ICO(ik, 26)}</span><span class="dyb"><b>${name}${main ? ` <u>${main}</u>` : ''}</b>${sub.length ? `<small>${sub.join(' · ')}</small>` : ''}${e.src === 'walk' && ext.length ? `<small>${ext.join(' · ')}</small>` : ''}</span><i>›</i></button>`;
+  return `<button class="dyrow${k === 'diaper' && r.poo ? ' dpoo' : ''}${r.live ? ' live' : ''}${D.flash === e.id ? ' flash' : ''}" ${act} style="--c:${dot}"><span class="dyt">${e.t}${e.guess ? '<small>쯤</small>' : ''}${gapTxt(e.id)}</span><span class="dyib">${ICO(ik, 26)}</span><span class="dyb"><b>${name}${main ? ` <u>${main}</u>` : ''}</b>${sub.length ? `<small>${sub.join(' · ')}</small>` : ''}${e.src === 'walk' && ext.length ? `<small>${ext.join(' · ')}</small>` : ''}</span><i>›</i></button>`;
 }
 
 // ---------- 화면 ----------
@@ -795,6 +816,7 @@ css.textContent = `
 .dyrow{display:flex;align-items:center;gap:8px;width:100%;border:2px solid color-mix(in srgb,var(--c) 70%,transparent);border-radius:14px;background:color-mix(in srgb,var(--c) 7%,#FFFDF7);text-align:left;padding:6px 8px 6px 8px;position:relative;min-height:50px;margin:0 0 6px}   /* 종류마다 자기 색 테두리 (사용자 요청 2026.10.13) */
 .dyrow:last-child{margin-bottom:0}
 .dyt{flex:0 0 46px;font-family:var(--display);font-size:16.5px;color:var(--navy)}.dyt small{font-size:11px;margin-left:1px}
+.dyt .dygap{display:block;margin:3px 0 0;font-family:var(--body);font-size:11px;line-height:1.25;color:var(--c);white-space:nowrap}   /* 앞 수유·잠과의 간격 */
 .dyib{flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,#FFFDF7);border:2px solid var(--c)}.dyib .dyico{display:block}
 .dyb{flex:1;min-width:0}.dyb>b{display:block;font-family:var(--display);font-weight:400;font-size:16px;color:var(--navy);line-height:1.3}.dyb>b u{text-decoration:none;color:var(--c);margin-left:3px;font-size:16.5px}
 .dyb small{display:block;font-size:12.5px;color:var(--muted);line-height:1.35}.dyb em{font-style:normal;font-size:12px;color:var(--muted)}
