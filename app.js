@@ -25,7 +25,7 @@ const TBL = {
   mom: ['type', 'title', 'date', 'memo', 'photo', 'by', 'of', 'who'],   // of: 최초 목격 추가 사진(type:'extra')이 붙은 기록 id, who: 가족 사진(type:'fam')에 나온 사람
   food: ['name', 'start', 'result', 'reaction', 'memo', 'by'],
   meal: ['date', 'slot', 'menu', 'amount', 'eat', 'memo', 'photo', 'by'],
-  cube: ['name', 'count', 'made', 'memo'],
+  cube: ['name', 'count', 'made', 'memo', 'g'],   // g: 한 개 무게(그램, 문자열 '15'·'30'·'90' 등, 2026.12.31 추가 — 없으면 '')
   menu: ['month', 'title', 'photo'],
   people: ['name', 'rel', 'photo', 'by'],   // 가족 앨범의 가족 (할머니·이모…)
   dev: ['at', 'by'],                        // 발달 체크 (문서 id = 항목 id, at = 확인한 날)

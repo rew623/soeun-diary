@@ -38,7 +38,7 @@ function renderFood(){
   // 냉동 큐브
   const cubes=S.cubes.slice().sort((a,b)=>((+b.count>0)-(+a.count>0))||(a.made<b.made?-1:1));
   const cb=cubes.map(c=>{const age=c.made?daysBetween(c.made,today()):0,n=+c.count||0;
-    return `<div class="vrow"><button class="vn" data-act="editcube" data-id="${c.id}" style="background:none;border:0;padding:0;text-align:left;${n?'':'opacity:.5'}"><span>${esc(c.name)}</span><small class="${n&&age>7?'old':''}">${c.made?(age>7?'만든 지 '+age+'일, 먼저 사용':'만든 지 '+age+'일'):''}${n?'':' · 소진'}</small></button>
+    return `<div class="vrow"><button class="vn" data-act="editcube" data-id="${c.id}" style="background:none;border:0;padding:0;text-align:left;${n?'':'opacity:.5'}"><span>${esc(c.name)}</span><small class="${n&&age>7?'old':''}">${c.made?(age>7?'만든 지 '+age+'일, 먼저 사용':'만든 지 '+age+'일'):''}${+c.g?` · ${c.g}g${n?` (총 ${n*c.g}g)`:''}`:''}${n?'':' · 소진'}</small></button>
       <span class="cnt"><button data-act="cubestep" data-id="${c.id}" data-v="-1" aria-label="하나 사용">−</button><b>${n}</b><button data-act="cubestep" data-id="${c.id}" data-v="1" aria-label="하나 추가">+</button></span></div>`}).join('');
   // 센터 식단
   const ym=curMenuMonth(),[yy,mm]=ym.split('-').map(Number),mn=S.menus.filter(m=>m.month===ym);
@@ -100,12 +100,13 @@ function openMeal(id,preset){   // preset {date, tm}: 하루 수사 탭의 🥣 
     <div class="actions">${id?`<button class="danger" data-act="delmeal" data-id="${id}">삭제</button>`:''}<button class="secondary" data-act="close">취소</button><button class="primary" data-act="savemeal" data-id="${id||''}">저장</button></div>`);
 }
 function openCube(id){
-  const c=id?S.cubes.find(x=>x.id===id):{name:'',count:'',made:today(),memo:''};
+  const c=id?S.cubes.find(x=>x.id===id):{name:'',count:'',made:today(),memo:'',g:''},G=['15','30','90'];
   openSheet(`<h3>${id?'큐브 수정':'큐브 입고'}</h3>
     <label class="field"><span>큐브 이름</span><input id="cb-name" maxlength="20" value="${esc(c.name)}" placeholder="예: 소고기">${id?'':`<div class="quick">${tested().slice(0,8).map(f=>`<button data-act="fill" data-t="cb-name" data-v="${esc(f.name)}">${esc(f.name)}</button>`).join('')}</div>`}</label>
     <label class="field"><span>개수</span><input id="cb-count" type="number" inputmode="numeric" min="0" max="99" value="${esc(c.count)}" placeholder="예: 12"></label>
+    <div class="field"><span>한 개 무게</span><input type="hidden" id="cb-g" value="${esc(c.g||'')}"><div class="quick cbg">${G.map(g=>`<button type="button" style="min-width:72px;font-size:15px" class="${c.g===g?'on':''}" data-act="cubeg" data-v="${g}">${g}g</button>`).join('')}</div></div>
     <label class="field"><span>만든 날</span><input id="cb-made" type="date" value="${c.made}" max="${today()}"></label>
-    <label class="field"><span>메모 (선택)</span><input id="cb-memo" maxlength="60" value="${esc(c.memo||'')}" placeholder="예: 1개 15g"></label>
+    <label class="field"><span>메모 (선택)</span><input id="cb-memo" maxlength="60" value="${esc(c.memo||'')}" placeholder="예: 소고기+애호박"></label>
     <p class="err" id="cb-err"></p>
     <div class="actions">${id?`<button class="danger" data-act="delcube" data-id="${id}">삭제</button>`:''}<button class="secondary" data-act="close">취소</button><button class="primary" data-act="savecube" data-id="${id||''}">저장</button></div>`);
 }

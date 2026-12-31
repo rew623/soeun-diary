@@ -134,6 +134,7 @@ document.addEventListener('click',async e=>{
   case 'pick1':{const was=a.classList.contains('on'),opt=['dy-pa','dy-amt','dy-st'].includes(a.parentElement.id);   // 양·상태 칩은 한 번 더 누르면 풀림 (2026.10.20)
     a.parentElement.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===a&&!(opt&&was)));if(opt)a.blur();break}
   case 'fill':document.getElementById(a.dataset.t).value=a.dataset.v;break;
+  case 'cubeg':{const h=document.getElementById('cb-g'),on=h.value!==a.dataset.v;h.value=on?a.dataset.v:'';a.parentElement.querySelectorAll('button').forEach(b=>b.classList.toggle('on',on&&b===a));break}   // 큐브 한 개 무게 (다시 누르면 해제)
   case 'addsym':{const el=document.getElementById('l-val');el.value=el.value?el.value+', '+a.dataset.v:a.dataset.v;break}
   case 'savelog':{const k=a.dataset.k,v=val('l-val'),d=val('l-date'),t=val('l-time');
     if(!v)return err('l-err',k==='temp'?'체온을 입력해 주세요':k==='med'?'약 이름을 입력해 주세요':'증상을 입력해 주세요');
@@ -195,7 +196,7 @@ document.addEventListener('click',async e=>{
   case 'addcube':openCube(null);break;
   case 'editcube':openCube(a.dataset.id);break;
   case 'savecube':{const name=val('cb-name'),n=parseInt(val('cb-count'),10);if(!name)return err('cb-err','큐브 이름을 입력해 주세요');if(isNaN(n)||n<0||n>99)return err('cb-err','개수는 0~99 사이 숫자로 입력해 주세요');
-    if(await write('saveItem','cube',{id:a.dataset.id,name,count:String(n),made:val('cb-made'),memo:val('cb-memo')})){closeSheet();toast('보관소에 입고했어요')}break}
+    if(await write('saveItem','cube',{id:a.dataset.id,name,count:String(n),made:val('cb-made'),memo:val('cb-memo'),g:val('cb-g')})){closeSheet();toast('보관소에 입고했어요')}break}
   case 'cubestep':{const c=S.cubes.find(x=>x.id===a.dataset.id),n=Math.max(0,Math.min(99,(+c.count||0)+ +a.dataset.v));if(n===+c.count)return;
     if(await write('saveItem','cube',Object.assign({},c,{count:String(n)})))toast(c.name+' 큐브 '+n+'개 남음');break}
   case 'mmon':S.menuMonth=shiftMonth(curMenuMonth(),+a.dataset.v);render();loadPhotos();break;
