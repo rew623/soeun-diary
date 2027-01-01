@@ -33,7 +33,7 @@ function renderFood(){
     <div class="chips">${ALLERGY.filter(w=>!has(w)).map(w=>`<button class="chip todo" data-act="addfood" data-v="${w}">${w}</button>`).join('')||'<p class="vempty">모두 확인했어요.</p>'}</div>`;
   // 급식 기록
   const shown=S.mealAll?meals:meals.slice(0,10);
-  const ml=shown.map(m=>`<button class="vrow" data-act="editmeal" data-id="${m.id}"><span class="vd" style="min-width:52px">${fmtMD(m.date)}<br>${esc(m.slot)}</span><span class="vn"><span>${esc(m.menu)}</span><small>${[m.amount,m.photo?'사진':'',m.by?m.by+' 수사관':''].filter(Boolean).map(esc).join(' · ')}</small></span>${m.eat?`<span class="eat ${m.eat==='거부'||m.eat==='절반'?'lo':''}">${esc(m.eat)}</span>`:''}</button>`).join('');
+  const ml=shown.map(m=>`<button class="vrow" data-act="editmeal" data-id="${m.id}"><span class="vd" style="min-width:52px">${fmtMD(m.date)}<br>${esc(m.slot)}</span><span class="vn"><span>${esc(m.menu)}</span><small>${[m.amount,mlDur(m.tm,m.te),m.photo?'사진':'',m.by?m.by+' 수사관':''].filter(Boolean).map(esc).join(' · ')}</small></span>${m.eat?`<span class="eat ${m.eat==='거부'||m.eat==='절반'?'lo':''}">${esc(m.eat)}</span>`:''}</button>`).join('');
   const todayN=S.meals.filter(m=>m.date===today()).length;
   // 냉동 큐브
   const cubes=S.cubes.slice().sort((a,b)=>((+b.count>0)-(+a.count>0))||(a.made<b.made?-1:1));
@@ -83,6 +83,9 @@ function openBad(id){const f=S.foods.find(x=>x.id===id);
     <p class="err" id="fb-err"></p>
     <div class="actions"><button class="secondary" data-act="close">취소</button><button class="primary" data-act="savebad" data-id="${id}">혐의 기록</button></div>`);
 }
+// 먹인 시각 → 다 먹은 시각 걸린 시간 (자정 넘으면 다음날로)
+function mlDur(a,b){if(!/^\d\d:\d\d/.test(a||'')||!/^\d\d:\d\d/.test(b||''))return '';const f=t=>+t.slice(0,2)*60+ +t.slice(3,5);let d=f(b)-f(a);if(d<0)d+=1440;if(!d||d>180)return '';return `⏱ ${d>=60?Math.floor(d/60)+'시간 ':''}${d%60?d%60+'분':''}`.trim()}
+document.addEventListener('input',e=>{if(e.target.id!=='ml-te'&&e.target.id!=='ml-tm')return;const x=document.getElementById('ml-dur'),t=document.getElementById('ml-tm'),f=document.getElementById('ml-te');if(x&&t&&f)x.textContent=mlDur(t.value,f.value)});
 function openMeal(id,preset){   // preset {date, tm}: 하루 수사 탭의 🥣 이유식 단추에서
   const nowHM=(()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')})();
   const m=id?S.meals.find(x=>x.id===id):Object.assign({date:today(),tm:nowHM,slot:(()=>{const h=new Date().getHours();return h<11?'아침':h<15?'점심':h<20?'저녁':'간식'})(),menu:'',amount:'',eat:'',memo:''},preset||{});
@@ -90,6 +93,7 @@ function openMeal(id,preset){   // preset {date, tm}: 하루 수사 탭의 🥣 
   const names=tested().map(f=>f.name).concat(S.cubes.filter(c=>+c.count>0).map(c=>c.name)).filter((x,i,a)=>a.indexOf(x)===i).slice(0,12);
   openSheet(`<h3>${id?'급식 기록 수정':'급식 기록'}</h3>
     <div class="wkf2"><label class="field"><span>날짜</span><input id="ml-date" type="date" value="${m.date}" min="${S.profile.birth}" max="${today()}"></label><label class="field"><span>먹인 시각</span><input id="ml-tm" type="time" value="${esc(m.tm||'')}"></label></div>
+    <div class="wkf2"><label class="field"><span>다 먹은 시각 (선택)</span><input id="ml-te" type="time" value="${esc(m.te||'')}"></label><div class="field"><span>걸린 시간</span><div class="quick"><button type="button" data-act="mlnow">지금 다 먹었어요</button></div><small id="ml-dur" style="display:block;margin-top:4px;color:var(--muted)">${mlDur(m.tm,m.te)}</small></div></div>
     <div class="field"><span>끼니</span><div class="quick" id="ml-slot">${SLOTS.map(x=>`<button data-act="pick1" data-v="${x}" class="${m.slot===x?'on':''}">${x}</button>`).join('')}</div></div>
     <label class="field"><span>메뉴</span><input id="ml-menu" maxlength="60" value="${esc(m.menu)}" placeholder="예: 소고기 애호박 죽">${names.length?`<div class="quick">${names.map(x=>`<button data-act="addmenu1" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}</label>
     <label class="field"><span>먹은 양 (선택)</span><input id="ml-amt" maxlength="20" value="${esc(m.amount)}" placeholder="예: 60g"></label>

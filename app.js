@@ -38,7 +38,7 @@ const TBL = {
 };
 const OUT = { ep: 'eps', log: 'logs', visit: 'visits', mom: 'moments', food: 'foods', meal: 'meals', cube: 'cubes', menu: 'menus', people: 'people', dev: 'devs', guess: 'guesses', look: 'looks', capsule: 'capsules', walk: 'walks', doc: 'docs', rent: 'rents' };
 const LIM = { body: 5000, path: 60000, pics: 4000 };       // 칸별 글자 수 (나머지는 300)
-const OPT = { mom: ['geo', 'tm', 'fp'], meal: ['tm'] };   // meal tm: 먹인 시각 HH:MM (하루 수사 타임라인)   // 보낼 때만 쓰는 칸 (안 보내면 그대로 둬요 — 사진 위치·찍은 시각·보여 줄 곳은 고쳐 저장해도 안 지워지게)
+const OPT = { mom: ['geo', 'tm', 'fp'], meal: ['tm', 'te'] };   // meal tm: 먹인 시각 HH:MM (하루 수사 타임라인), te: 다 먹은 시각 HH:MM (2027.01.01)   // 보낼 때만 쓰는 칸 (안 보내면 그대로 둬요 — 사진 위치·찍은 시각·보여 줄 곳은 고쳐 저장해도 안 지워지게)
 const COLS = ['records', 'periods', 'vaccines', ...Object.keys(TBL)];
 const SCHEDULE = [
   ['출생', 0, [['B형간염 1차', '']]],

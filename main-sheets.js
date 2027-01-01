@@ -191,8 +191,9 @@ document.addEventListener('click',async e=>{
   case 'mealall':S.mealAll=!S.mealAll;render();break;
   case 'savemeal':{const d=val('ml-date'),menu=val('ml-menu');if(!d)return err('ml-err','날짜를 입력해 주세요');if(!menu)return err('ml-err','메뉴를 입력해 주세요');
     const sl=$sheet.querySelector('#ml-slot .on'),ea=$sheet.querySelector('#ml-eat .on');
-    const o={id:a.dataset.id,date:d,tm:/^\d\d:\d\d$/.test(val('ml-tm'))?val('ml-tm'):'',slot:sl?sl.dataset.v:'',menu,amount:val('ml-amt'),eat:ea?ea.dataset.v:'',memo:val('ml-memo'),by:myRole()};if(pending!==undefined)o.photo=pending;
+    const o={id:a.dataset.id,date:d,tm:/^\d\d:\d\d$/.test(val('ml-tm'))?val('ml-tm'):'',te:/^\d\d:\d\d$/.test(val('ml-te'))?val('ml-te'):'',slot:sl?sl.dataset.v:'',menu,amount:val('ml-amt'),eat:ea?ea.dataset.v:'',memo:val('ml-memo'),by:myRole()};if(pending!==undefined)o.photo=pending;
     const res=await write('saveItem','meal',o);if(res){if(pending)PHOTOS[res.id]=pending;else if(pending===null)delete PHOTOS[res.id];render();closeSheet();toast('급식 기록을 남겼어요')}break}
+  case 'mlnow':{const d=new Date(),e=document.getElementById('ml-te');e.value=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');e.dispatchEvent(new Event('input',{bubbles:true}));break}   // 급식: 다 먹은 시각 = 지금
   case 'addcube':openCube(null);break;
   case 'editcube':openCube(a.dataset.id);break;
   case 'savecube':{const name=val('cb-name'),n=parseInt(val('cb-count'),10);if(!name)return err('cb-err','큐브 이름을 입력해 주세요');if(isNaN(n)||n<0||n>99)return err('cb-err','개수는 0~99 사이 숫자로 입력해 주세요');

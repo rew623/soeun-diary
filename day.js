@@ -78,7 +78,8 @@ function evs() {
     const kinds = c.k === 'diaper' ? [c.pee ? 'pee' : '', c.poo ? 'poo' : ''].filter(Boolean) : [c.k];
     out.push({ src: 'care', id: c.id, date: c.date, k: c.k, kinds: kinds.length ? kinds : ['pee'], t: c.t, s, e, raw: c });
   });
-  (S.meals || []).forEach(m => { if (!m.date) return; const t = /^\d\d:\d\d/.test(m.tm || '') ? m.tm.slice(0, 5) : (SLOT_T[m.slot] || '12:00'); out.push({ src: 'meal', id: m.id, date: m.date, k: 'solid', kinds: ['solid'], t, s: msOf(m.date, t), e: null, raw: m, guess: !m.tm }); });
+  (S.meals || []).forEach(m => { if (!m.date) return; const t = /^\d\d:\d\d/.test(m.tm || '') ? m.tm.slice(0, 5) : (SLOT_T[m.slot] || '12:00'); const ms = msOf(m.date, t); let me = null; if (/^\d\d:\d\d/.test(m.te || '') && /^\d\d:\d\d/.test(m.tm || '')) { me = msOf(m.date, m.te.slice(0, 5)); if (me < ms) me += 864e5; }   // 다 먹은 시각 (2027.01.01)
+    out.push({ src: 'meal', id: m.id, date: m.date, k: 'solid', kinds: ['solid'], t, s: ms, e: me, raw: m, guess: !m.tm }); });
   (S.logs || []).forEach(l => { if (!/^\d{4}-\d{2}-\d{2}T\d\d:\d\d/.test(l.at || '')) return; const date = l.at.slice(0, 10), t = l.at.slice(11, 16), k = l.kind === 'temp' ? 'temp' : l.kind === 'med' ? 'med' : 'sym'; out.push({ src: 'log', id: l.id, date, k, kinds: [k], t, s: msOf(date, t), e: null, raw: l }); });
   // 탐문 기록(walk)도 같이: 다녀오면 하루 수사에 저절로 (눌러서 고치기 → WALK.edit, 사용자 요청 2026.10.17)
   (S.walks || []).forEach(w => {
@@ -188,7 +189,7 @@ function line(e) {
   }
   const crossN = k === 'sleep' && !r.live && e.e && e.e > dayStart(addDays(e.date, 1)) ? e.e : 0;   // 다음날로 이어진 잠
   let name = (K[k] || K.memo).n, det = '';
-  const dur = e.e && e.e > e.s ? durTxt((e.e - e.s) / 60000) : '', rng = dur ? `${r.t}~${hmOf(new Date(e.e))}` : '';   // 걸린 시간 (끝 시각·목욕 분이 있으면)
+  const dur = e.e && e.e > e.s ? durTxt((e.e - e.s) / 60000) : '', rng = dur ? `${e.t}~${hmOf(new Date(e.e))}` : '';   // 걸린 시간 (끝 시각·목욕 분이 있으면)
   let main = '', sub = [], ext = [];
   if (k === 'formula' || k === 'pump') { main = r.ml ? `${r.ml}ml` : ''; if (dur) sub.push(`⏱ ${dur} (${rng})`); }
   else if (k === 'breast') { main = r.live ? `<b data-el="${e.id}"></b>` : [r.l ? `왼 ${Math.round(r.l)}분` : '', r.r ? `오 ${Math.round(r.r)}분` : ''].filter(Boolean).join(' · '); if (dur && !r.live) sub.push(`⏱ ${dur} (${rng})`); }
@@ -200,7 +201,7 @@ function line(e) {
   else if (k === 'bath') { main = dur || (r.dur ? `${r.dur}분` : ''); if (dur) sub.push(rng); }
   else if (k === 'walk') { const kd = window.WALK ? WALK.kindOf(r.kind) : ['walk', '🚶', '산책'], m = window.WALK ? Math.round(WALK.km(r)) : 0; name = `${kd[2]}`; main = esc(r.title || r.place || ''); if (dur) sub.push(`⏱ ${dur} (${rng})`); if (m) ext.push(m >= 1000 ? `${(m / 1000).toFixed(1)}km` : `${m}m`); }
   else if (k === 'play') { main = esc((r.what || '').split(',').filter(Boolean).join('·')); if (dur) sub.push(`⏱ ${dur} (${rng})`); }
-  else if (k === 'solid') { main = esc(r.amount || ''); sub = [r.menu, r.eat].filter(Boolean).map(esc); }
+  else if (k === 'solid') { main = esc(r.amount || ''); sub = [r.menu, r.eat].filter(Boolean).map(esc); if (dur) sub.push(`⏱ ${dur} (${rng})`); }
   else if (k === 'temp') main = `${esc(r.value)}℃`;
   else if (k === 'med') { main = esc(r.value || ''); if (r.dose) sub.push(esc(r.dose)); }
   else if (k === 'sym') main = esc(r.value || '');
