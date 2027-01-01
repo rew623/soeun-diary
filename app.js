@@ -109,7 +109,7 @@ function build() {
   const item = k => list(k).map(o => {
     const c = { id: o.id };
     TBL[k].forEach(key => { c[key] = key === 'photo' ? !!o.photoUrl : (o[key] == null ? '' : String(o[key])); });
-    if (k === 'meal') c.tm = o.tm ? String(o.tm) : '';
+    if (k === 'meal') { c.tm = o.tm ? String(o.tm) : ''; c.te = o.te ? String(o.te) : ''; }   // te: 다 먹은 시각 (읽을 때도 꼭 넣어야 보여요)
     if (k === 'mom') { c.board = !!o.board; c.geo = o.geo ? String(o.geo) : ''; c.tm = o.tm ? String(o.tm) : ''; c.fp = o.fp ? String(o.fp) : ''; }   // fp: 사진에서 보여 줄 곳 "가로,세로"(0~1, focus.js)   // 수사 보드에 붙인 사진, 찍은 곳 "위도,경도"(빼기는 -), 찍은 시각 HH:MM(:SS)
     c.t = +o._o > 1e12 ? +o._o : 0;                 // 남긴 때 (이번 주 수배범 계산용, 예전에 옮겨 온 기록은 0)
     return c;

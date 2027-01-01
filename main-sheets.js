@@ -115,6 +115,24 @@ function ask(msg,o={}){return new Promise(res=>{const w=myRole()==='아빠'?'dad
   const done=v=>{el.remove();window.__askClose=null;res(v)};
   el.addEventListener('click',e=>{const b=e.target.closest('[data-ask]');if(b)done(b.dataset.ask==='1');else if(e.target===el)done(false)});
   window.__askClose=()=>{done(false);return true};document.body.appendChild(el);el.querySelector('[data-ask="1"]').focus()})}
+// 사진 크게 보기 (2027.01.01 사용자 요청): 편집창의 사진을 누르면 확대 — 두 손가락으로 키우기·끌어 옮기기·두 번 눌러 2배, 한 번 누르거나 뒤로가기·✕로 닫기
+function zoomImg(src){if(!src)return;const el=document.createElement('div');el.className='zoombox';el.innerHTML=`<img alt="크게 본 사진" draggable="false"><button type="button" class="zoomx" aria-label="닫기">✕</button>`;
+  const im=el.querySelector('img');im.src=src;let sc=1,tx=0,ty=0,P=new Map(),st=null,moved=false,lastTap=0;
+  const put=()=>{im.style.transform=`translate(${tx}px,${ty}px) scale(${sc})`};
+  const close=()=>{el.remove();if(window.__askClose===close)window.__askClose=null;return true};
+  el.addEventListener('pointerdown',e=>{if(e.target.closest('.zoomx'))return;el.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;const a=[...P.values()];
+    st=a.length>1?{d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),sc,tx,ty,cx:(a[0].x+a[1].x)/2,cy:(a[0].y+a[1].y)/2}:{x:e.clientX,y:e.clientY,tx,ty}});
+  el.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)||!st)return;P.set(e.pointerId,{x:e.clientX,y:e.clientY});const a=[...P.values()];
+    if(a.length>1&&st.d){const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),cx=(a[0].x+a[1].x)/2,cy=(a[0].y+a[1].y)/2;sc=Math.max(1,Math.min(5,st.sc*d/st.d));tx=st.tx+cx-st.cx;ty=st.ty+cy-st.cy;moved=true}
+    else if(a.length===1&&st.x!=null){const dx=e.clientX-st.x,dy=e.clientY-st.y;if(Math.hypot(dx,dy)>8)moved=true;if(sc>1){tx=st.tx+dx;ty=st.ty+dy}}put()});
+  const up=e=>{P.delete(e.pointerId);if(P.size){const a=[...P.values()][0];st={x:a.x,y:a.y,tx,ty};return}
+    if(sc<=1){sc=1;tx=ty=0;put()}
+    if(!moved&&!e.target.closest('.zoomx')){const now=Date.now();if(now-lastTap<300){sc=sc>1?1:2.5;if(sc===1)tx=ty=0;put();lastTap=0;clearTimeout(el._t)}else{lastTap=now;el._t=setTimeout(()=>{if(sc===1)close()},320)}}st=null};
+  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+  el.querySelector('.zoomx').addEventListener('click',close);
+  window.__askClose=close;document.body.appendChild(el)}
+// 편집창 사진 칸: 사진이 있으면 눌렀을 때 크게 보기, '사진 바꾸기' 단추를 눌렀을 때만 새 사진 고르기 (window 단계 — album.js의 현장 사진 고르기(document 캡처)보다 먼저)
+window.addEventListener('click',e=>{const pb=e.target.closest&&e.target.closest('.pbox');if(!pb||e.target.closest('.pbox-ch')||e.target.tagName==='INPUT')return;const pv=pb.querySelector('.pv');if(!pv||pv.hidden||!pv.getAttribute('src'))return;e.preventDefault();e.stopPropagation();zoomImg(pv.src)},true);
 function toast(m){$toast.textContent=m;$toast.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$toast.classList.remove('show'),2200)}
 
 document.addEventListener('click',async e=>{
