@@ -486,6 +486,19 @@ async function save(b) {
 }
 // 빠른 단추: 누르는 그 순간, 같은 종류의 가장 최근 기록과 똑같은 값으로 바로 남겨요 (사용자 요청 2026.10.11)
 // 다 먹이고 나서 목록에서 눌러 양·메모를 고쳐요. 처음(최근 기록 없음)·메모는 창을 열어요, 수면은 바로 타이머
+const lastMeal = () => (S.meals || []).filter(m => m.date && m.menu).sort((a, b) => (b.date + (b.tm || SLOT_T[b.slot] || '12:00')).localeCompare(a.date + (a.tm || SLOT_T[a.slot] || '12:00')))[0];
+async function quickMeal(lm, btn) {
+  const now = new Date(), h = now.getHours(), tm = hmOf(now);
+  let te = '';
+  if (/^\d\d:\d\d/.test(lm.tm || '') && /^\d\d:\d\d/.test(lm.te || '')) { const d = (msOf('2000-01-01', lm.te.slice(0, 5)) - msOf('2000-01-01', lm.tm.slice(0, 5)) + 864e5) % 864e5; if (d && d <= 3 * 36e5) te = hmOf(new Date(now.getTime() + d)); }   // 걸린 시간도 지난번과 같게
+  const o = { date: ymdOf(now), tm, te, slot: h < 11 ? '아침' : h < 15 ? '점심' : h < 20 ? '저녁' : '간식', menu: lm.menu || '', amount: lm.amount || '', eat: lm.eat || '', memo: '', by: myRole() };
+  if (btn) btn.disabled = true;
+  const res = await write('saveItem', 'meal', o);
+  if (btn) btn.disabled = false;
+  if (!res) return;
+  D.mode = 'day'; D.sub.day = 'log'; D.date = today(); D.flash = res.id; render(); setTimeout(() => { if (D.flash === res.id) D.flash = ''; }, 2600);
+  toast(`🥣 ${tm} ${o.menu}${o.amount ? ' ' + o.amount : ''} 바로 남겼어요\n다르면 목록에서 눌러 고쳐요`);
+}
 async function quickAdd(k, btn) {
   if (!canWrite()) { toast('보기 전용이라 기록은 엄마·아빠 수사관이 남겨요'); return; }
   if (k === 'med') {   // 투약: 진행 중인 사건이 있고 지난 투약이 있으면 같은 약·용량으로 지금 시각에 바로 (체온은 값이 달라서 창)
@@ -707,7 +720,11 @@ document.addEventListener('click', async e => {
   if (a === 'today') { D.date = today(); D.wk = monday(today()); D.sel = {}; render(); return; }
   if (a === 'add') {
     const k = b.dataset.k;
-    if (k === 'solid') { openMeal(null, { date: D.date, tm: D.date === today() ? hmOf(new Date()) : '12:00' }); return; }
+    if (k === 'solid') {   // 이유식: 지난 기록과 같은 메뉴·양·먹은 정도로 지금 바로 남기고, 다르면 목록에서 눌러 고쳐요 (사용자 요청 2027.01.02)
+      const lm = lastMeal(), pre = lm ? { menu: lm.menu || '', amount: lm.amount || '', eat: lm.eat || '' } : {};
+      if (lm && D.date === today() && canWrite()) { quickMeal(lm, b); return; }
+      openMeal(null, Object.assign(pre, { date: D.date, tm: D.date === today() ? hmOf(new Date()) : '12:00' })); return;
+    }
     if (k === 'temp') { openLog(k); return; }
     quickAdd(k, b); return;
   }
